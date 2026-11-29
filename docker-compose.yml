@@ -1,0 +1,22 @@
+services:
+  vaniswasth:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # All optional. The app starts and shows its main screen with none of these set.
+      - PORT=3000
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+      - RETENTION_HOURS=${RETENTION_HOURS:-24}
+    volumes:
+      - vaniswasth_data:/app/storage
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  vaniswasth_data:

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VaniSwasth – Voice-first symptom intake</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true">वा</span><b>VaniSwasth</b></div>
+    <a class="navlink" href="/doctor.html">Doctor dashboard →</a>
+  </header>
+
+  <main>
+    <!-- 1. Start -->
+    <section id="screen-start" class="card">
+      <h1 id="tagline">अपनी तकलीफ़ बोलकर बताइए</h1>
+      <p class="sub">Speak in your own language. A short voice interview prepares a note for the doctor before your turn.</p>
+
+      <div id="langs" class="langs" role="radiogroup" aria-label="Language"></div>
+
+      <label class="field">
+        <span id="tokenLabel">Token number (optional)</span>
+        <input id="token" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="e.g. 142">
+      </label>
+
+      <label class="consent">
+        <input type="checkbox" id="consent">
+        <span id="consentText"></span>
+      </label>
+
+      <button id="startBtn" class="primary big" disabled>Start</button>
+      <p id="support" class="hint"></p>
+    </section>
+
+    <!-- 2. Conversation -->
+    <section id="screen-talk" class="card" hidden>
+      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+      <p id="qtext" class="question" aria-live="polite"></p>
+
+      <button id="mic" class="mic" aria-label="Speak">
+        <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm6-4a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V19H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.1A6 6 0 0 0 18 11Z"/></svg>
+      </button>
+      <p id="status" class="status"></p>
+      <p id="heard" class="heard" aria-live="polite"></p>
+
+      <div id="ynRow" class="yn" hidden>
+        <button id="yesBtn" class="primary big"></button>
+        <button id="noBtn" class="secondary big"></button>
+      </div>
+
+      <details class="typed">
+        <summary id="typeLabel">Type instead</summary>
+        <form id="typeForm">
+          <input id="typeInput" autocomplete="off" aria-label="Your answer">
+          <button class="primary" id="sendBtn">Send</button>
+        </form>
+      </details>
+
+      <div class="row">
+        <button id="repeatBtn" class="link"></button>
+        <button id="stopBtn" class="link danger"></button>
+      </div>
+    </section>
+
+    <!-- 3. Urgent -->
+    <section id="screen-urgent" class="card urgent" hidden>
+      <div class="siren" aria-hidden="true">!</div>
+      <h1 id="urgentTitle"></h1>
+      <p id="urgentText" class="question"></p>
+      <ul id="urgentReasons" class="reasons"></ul>
+      <p class="hint">Emergency: 108 / 112</p>
+      <button id="urgentNew" class="secondary">New patient</button>
+    </section>
+
+    <!-- 4. Done -->
+    <section id="screen-done" class="card" hidden>
+      <div class="tick" aria-hidden="true">✓</div>
+      <h1 id="doneTitle"></h1>
+      <p id="doneText" class="question"></p>
+      <div id="summary" class="summary"></div>
+      <button id="newBtn" class="secondary">New patient</button>
+    </section>
+  </main>
+
+  <footer>
+    <span id="llmStatus"></span>
+    <span>VaniSwasth is not a doctor: it never diagnoses or suggests medicines.</span>
+  </footer>
+
+  <script src="shared.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

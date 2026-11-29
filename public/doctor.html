@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VaniSwasth – Doctor dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="doctor.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true">वा</span><b>VaniSwasth · Doctor</b></div>
+    <a class="navlink" href="/">← Patient kiosk</a>
+  </header>
+
+  <main class="wide">
+    <div class="toolbar">
+      <div class="stats">
+        <span class="stat"><b id="nWaiting">0</b> waiting</span>
+        <span class="stat urgent-stat"><b id="nUrgent">0</b> urgent</span>
+        <span class="live" id="live" title="Live updates">● live</span>
+      </div>
+      <div class="actions">
+        <label class="toggle"><input type="checkbox" id="showReviewed"> Show reviewed</label>
+        <button class="secondary" id="seed">Load demo patients</button>
+      </div>
+    </div>
+
+    <div id="alert" class="alert" hidden role="alert"></div>
+    <div id="list"></div>
+    <p id="empty" class="empty" hidden>No patient notes yet. Start an intake on the kiosk, or load demo patients.</p>
+  </main>
+
+  <footer>
+    <span id="llmStatus"></span>
+    <span>Notes are patient-reported and unverified. They contain no diagnosis. Auto-deleted after the retention period.</span>
+  </footer>
+
+  <script src="doctor.js"></script>
+</body>
+</html>

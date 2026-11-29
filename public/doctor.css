@@ -1,0 +1,34 @@
+main.wide { max-width: 980px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin: 4px 0 16px; }
+.stats { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 6px 16px; font-size: 16px; }
+.urgent-stat { border-color: var(--danger); color: var(--danger); }
+.live { font-size: 14px; color: #1a7f37; }
+.live.off { color: var(--muted); }
+.actions { display: flex; gap: 12px; align-items: center; }
+.toggle { font-size: 15px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.toggle input { width: 20px; height: 20px; accent-color: var(--brand); }
+
+.alert { background: var(--danger); color: #fff; border-radius: 14px; padding: 14px 18px; font-weight: 700; margin-bottom: 14px; }
+
+.note { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px; }
+.note.is-urgent { border: 3px solid var(--danger); background: var(--danger-bg); }
+.note.is-reviewed { opacity: 0.6; }
+.note-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.token { font-size: 26px; font-weight: 800; }
+.chip { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); border-radius: 99px; padding: 2px 12px; font-size: 14px; font-weight: 600; }
+.chip.red { background: var(--danger); color: #fff; }
+.when { margin-left: auto; color: var(--muted); font-size: 14px; }
+.quote { font-size: 22px; margin: 6px 0 12px; padding-left: 12px; border-left: 4px solid var(--accent); }
+.urgent-reasons { color: var(--danger); font-weight: 700; margin: 0 0 10px; }
+.grid { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; font-size: 16px; margin: 0; }
+.grid dt { color: var(--muted); }
+.grid dd { margin: 0; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.note-actions button { padding: 8px 16px; font-size: 15px; }
+.ai { margin-top: 12px; white-space: pre-wrap; background: color-mix(in srgb, var(--brand) 8%, transparent); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+.msg { color: var(--danger); font-size: 14px; margin-top: 8px; }
+details.tr { margin-top: 12px; font-size: 15px; color: var(--muted); }
+details.tr p { margin: 6px 0; }
+.empty { text-align: center; color: var(--muted); padding: 40px 0; }
+@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } .when { margin-left: 0; } }
