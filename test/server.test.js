@@ -346,3 +346,72 @@ test('/api/chat returns location_blocked fallback when Gemini rejects region, an
     app.locals.fetchFn = null;
   }
 });
+
+test('/api/chat auto-discovers working Groq model when configured model does not exist', async () => {
+  process.env.GROQ_API_KEY = 'gsk_test_discover';
+  process.env.GROQ_MODEL = 'deprecated-model';
+  app.locals.fetchFn = async (url, opts) => {
+    if (String(url).includes('/openai/v1/models')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [{ id: 'whisper-large-v3' }, { id: 'discovered-chat-model' }],
+        }),
+      };
+    }
+    if (String(url).includes('/openai/v1/chat/completions')) {
+      const body = JSON.parse(opts.body);
+      if (body.model !== 'discovered-chat-model') {
+        return {
+          ok: false,
+          status: 404,
+          json: async () => ({
+            error: { message: `The model \`${body.model}\` does not exist or you do not have access to it.` },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  patient_transcript: 'knowledge',
+                  corrected_interpretation: '',
+                  input_category: 'off_topic',
+                  reply_to_patient: 'Please share your health problem or symptoms.',
+                  speak_text: 'Please share your health problem or symptoms.',
+                  suggested_replies: [],
+                  is_urgent: false,
+                  urgent_reason: '',
+                  ready_for_confirmation: false,
+                  readback_summary: '',
+                  completed: false,
+                  english_clinical_summary: '',
+                  note_updates: { has_updates: false },
+                }),
+              },
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error('Unexpected URL: ' + url);
+  };
+
+  try {
+    const r = await post('/api/chat', { language_code: 'en', message: 'knowledge' });
+    assert.equal(r.status, 200);
+    const b = await r.json();
+    assert.equal(b.model, 'discovered-chat-model');
+    assert.equal(b.input_category, 'off_topic');
+    assert.equal(b.note_state.chief_complaint_original, '');
+  } finally {
+    delete process.env.GROQ_API_KEY;
+    delete process.env.GROQ_MODEL;
+    app.locals.fetchFn = null;
+  }
+});

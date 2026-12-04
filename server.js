@@ -151,7 +151,7 @@ app.get('/api/config', (_req, res) => {
     model: geminiKey
       ? gemini.getGeminiModels(process.env)[0]
       : groqKey
-        ? process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
+        ? gemini.getGroqModels(process.env)[0]
         : openRouterKey
           ? process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free'
           : null,

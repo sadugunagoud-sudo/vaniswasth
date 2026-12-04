@@ -7,7 +7,7 @@ services:
       # All optional. The app starts and shows its main screen with none of these set.
       - PORT=3000
       - GROQ_API_KEY=${GROQ_API_KEY:-}
-      - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
+      - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
