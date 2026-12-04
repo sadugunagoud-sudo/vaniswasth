@@ -12,6 +12,7 @@
   let DATA = null;
   let langCode = 'hi';
   let liveAi = false;
+  let aiProvider = '';
   let intake = null; // offline fallback engine (VS.Intake)
   let session = 0; // bumped on stop/restart so stale async callbacks do nothing
   let speakId = 0; // bumped on barge-in or new TTS call
@@ -54,9 +55,11 @@
     try {
       const cfg = await (await fetch('/api/config')).json();
       liveAi = Boolean(cfg.liveAi);
+      aiProvider = cfg.provider || '';
       $('llmStatus').textContent = cfg.llmMessage || '';
     } catch (_) {
       liveAi = false;
+      aiProvider = '';
     }
     updateSupportHint();
     if (TTS) {
@@ -596,7 +599,8 @@
     show('talk');
 
     if (liveAi) {
-      $('aiBadge').textContent = 'Live AI · Gemini';
+      const label = aiProvider === 'groq' ? 'Groq' : aiProvider === 'openrouter' ? 'OpenRouter' : 'Gemini';
+      $('aiBadge').textContent = `Live AI · ${label}`;
       $('aiBadge').classList.remove('offline');
       noteState = {
         patient_language: L().english,
@@ -631,7 +635,7 @@
     }
   }
 
-  function startOfflineFallback(firstInput) {
+  function startOfflineFallback(firstInput, skipGreeting) {
     liveAi = false;
     $('aiBadge').textContent = 'Offline guard mode';
     $('aiBadge').classList.add('offline');
@@ -640,7 +644,7 @@
     intake = new VS.Intake(DATA, langCode);
     if (!firstInput) {
       const first = intake.start();
-      const spoken = L().intro + ' ' + first.text;
+      const spoken = skipGreeting ? first.text : L().intro + ' ' + first.text;
       lastAssistantText = first.text;
       lastSpeakText = spoken;
       appendMessage('bot', spoken);
@@ -729,9 +733,16 @@
 
       thinking.remove();
 
-      if (r.status === 503 && res.fallback) {
+      if (res.fallback) {
         setBusy(false);
-        startOfflineFallback(payload.message || '');
+        if (res.error === 'location_blocked') {
+          appendMessage(
+            'bot',
+            'Note: Gemini AI blocked this server region — switched to built-in healthcare guard mode so you can continue smoothly.',
+            { warn: true }
+          );
+        }
+        startOfflineFallback(payload.message || '', res.error === 'location_blocked');
         return;
       }
       if (!r.ok) {

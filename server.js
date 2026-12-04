@@ -138,31 +138,44 @@ app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 app.get('/api/config', (_req, res) => {
   const geminiKey = gemini.getGeminiKey(process.env);
+  const groqKey = gemini.getGroqKey(process.env);
+  const openRouterKey = gemini.getOpenRouterKey(process.env);
   const { key: anthropicKey } = getAnthropicConfig();
+  const hasChatAi = Boolean(geminiKey || groqKey || openRouterKey);
+  const provider = geminiKey ? 'gemini' : groqKey ? 'groq' : openRouterKey ? 'openrouter' : anthropicKey ? 'anthropic' : null;
+  const activeNames = [geminiKey && 'Gemini', groqKey && 'Groq', openRouterKey && 'OpenRouter'].filter(Boolean).join(' + ');
   res.json({
-    llm: Boolean(geminiKey || anthropicKey),
-    liveAi: Boolean(geminiKey),
-    provider: geminiKey ? 'gemini' : anthropicKey ? 'anthropic' : null,
-    model: geminiKey ? gemini.getGeminiModels(process.env)[0] : null,
-    llmMessage: geminiKey
-      ? 'Live AI intake & summary enabled (Gemini)'
+    llm: Boolean(hasChatAi || anthropicKey),
+    liveAi: hasChatAi,
+    provider,
+    model: geminiKey
+      ? gemini.getGeminiModels(process.env)[0]
+      : groqKey
+        ? process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
+        : openRouterKey
+          ? process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free'
+          : null,
+    llmMessage: hasChatAi
+      ? `Live AI intake & summary enabled (${activeNames})`
       : anthropicKey
-        ? 'AI English summary enabled (Anthropic). Set GEMINI_API_KEY for live conversational intake.'
-        : 'GEMINI_API_KEY not set. Live AI conversation and AI English summary are off (offline guard mode active).',
+        ? 'AI English summary enabled (Anthropic). Set GEMINI_API_KEY or GROQ_API_KEY for live conversational intake.'
+        : 'AI API key not set. Live AI conversation and AI English summary are off (offline guard mode active).',
     retentionHours: RETENTION_HOURS,
   });
 });
 
 app.get('/api/languages', (_req, res) => res.json(LANG_DATA));
 
-// Live Gemini conversational intake endpoint (supports text + base64 audio clips).
+// Live AI conversational intake endpoint (supports Gemini, Groq, or OpenRouter + text/audio).
 app.post('/api/chat', async (req, res) => {
   const geminiKey = gemini.getGeminiKey(process.env);
-  if (!geminiKey) {
+  const groqKey = gemini.getGroqKey(process.env);
+  const openRouterKey = gemini.getOpenRouterKey(process.env);
+  if (!geminiKey && !groqKey && !openRouterKey) {
     return res.status(503).json({
       error: 'key not set',
       fallback: true,
-      message: 'GEMINI_API_KEY not set. Add GEMINI_API_KEY to .env or Render environment variables.',
+      message: 'AI API key not set. Add GEMINI_API_KEY or GROQ_API_KEY to .env or Render environment variables.',
     });
   }
   const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -178,6 +191,7 @@ app.post('/api/chat', async (req, res) => {
     const result = await gemini.runChatTurn({
       apiKey: geminiKey,
       models: gemini.getGeminiModels(process.env),
+      env: process.env,
       langData: LANG_DATA,
       langCode,
       message,
@@ -191,7 +205,12 @@ app.post('/api/chat', async (req, res) => {
     res.json(result);
   } catch (err) {
     const status = err.status || 502;
-    res.status(status).json({ error: 'ai error', message: err.message || 'Gemini chat failed' });
+    const isLoc = err.code === 'location_blocked' || gemini.isLocationBlockedError(err);
+    res.status(status).json({
+      error: isLoc ? 'location_blocked' : 'ai error',
+      fallback: isLoc,
+      message: err.message || 'AI chat failed',
+    });
   }
 });
 
@@ -223,26 +242,29 @@ app.delete('/api/notes/:id', (req, res) => {
   res.json({ deleted: true });
 });
 
-// Optional: LLM-written English summary of the transcript. Uses Gemini first, or Anthropic if configured.
+// Optional: LLM-written English summary of the transcript. Uses Gemini/Groq/OpenRouter first, or Anthropic.
 app.post('/api/notes/:id/summary', async (req, res) => {
   const n = notes.find((x) => x.id === req.params.id);
   if (!n) return res.status(404).json({ error: 'not found' });
   const geminiKey = gemini.getGeminiKey(process.env);
+  const groqKey = gemini.getGroqKey(process.env);
+  const openRouterKey = gemini.getOpenRouterKey(process.env);
   const { key: anthropicKey, model: anthropicModel } = getAnthropicConfig();
 
-  if (!geminiKey && !anthropicKey) {
+  if (!geminiKey && !groqKey && !openRouterKey && !anthropicKey) {
     return res.status(503).json({
       error: 'key not set',
-      message: 'GEMINI_API_KEY not set. Add it to .env or Render environment variables to enable AI English summaries.',
+      message: 'AI API key not set. Add GEMINI_API_KEY or GROQ_API_KEY to .env or Render environment variables to enable AI English summaries.',
     });
   }
 
   const fetchFn = app.locals.fetchFn || fetch;
   try {
-    if (geminiKey) {
+    if (geminiKey || groqKey || openRouterKey) {
       n.english_summary = await gemini.summarizeTranscriptWithGemini({
         apiKey: geminiKey,
         models: gemini.getGeminiModels(process.env),
+        env: process.env,
         note: n,
         fetchFn,
       });

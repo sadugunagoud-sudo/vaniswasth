@@ -9,6 +9,9 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-'));
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.GEMINI_API_KEY;
 delete process.env.GOOGLE_API_KEY;
+delete process.env.GROQ_API_KEY;
+delete process.env.OPENROUTER_API_KEY;
+delete process.env.GEMINI_BASE_URL;
 const app = require('../server.js');
 
 let server;
@@ -255,6 +258,91 @@ test('/api/notes/:id/summary works with Gemini when GEMINI_API_KEY is set', asyn
     assert.match(body.english_summary, /Fever for 2 days/i);
   } finally {
     delete process.env.GEMINI_API_KEY;
+    app.locals.fetchFn = null;
+  }
+});
+
+test('/api/chat returns location_blocked fallback when Gemini rejects region, and auto-fails over to Groq when GROQ_API_KEY is set', async () => {
+  process.env.GEMINI_API_KEY = 'test-key-geo';
+  app.locals.fetchFn = async (url) => {
+    if (String(url).includes('generativelanguage.googleapis.com')) {
+      return {
+        ok: false,
+        status: 400,
+        json: async () => ({ error: { message: 'User location is not supported for the API use.' } }),
+      };
+    }
+    if (String(url).includes('api.groq.com/openai/v1/audio/transcriptions')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ text: 'I have headache since morning' }),
+      };
+    }
+    if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  patient_transcript: 'I have headache since morning',
+                  corrected_interpretation: '',
+                  input_category: 'valid_medical',
+                  reply_to_patient: 'Sorry to hear about your headache since morning. Do you also have fever or dizziness?',
+                  speak_text: 'Sorry to hear about your headache since morning. Do you also have fever or dizziness?',
+                  suggested_replies: ['Fever', 'Dizziness', 'Neither'],
+                  is_urgent: false,
+                  urgent_reason: '',
+                  ready_for_confirmation: false,
+                  readback_summary: '',
+                  completed: false,
+                  english_clinical_summary: 'Headache since morning.',
+                  note_updates: {
+                    has_updates: true,
+                    chief_complaint_original: 'headache',
+                    duration_original: 'since morning',
+                    descriptors: [],
+                    associated_symptoms_add: ['Headache'],
+                    pertinent_negatives_add: [],
+                    known_conditions_text: '',
+                    known_conditions_detected_add: [],
+                    allergies: '',
+                    follow_up_qa_add: [],
+                  },
+                }),
+              },
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error('Unexpected URL: ' + url);
+  };
+
+  try {
+    // Without GROQ_API_KEY, returns fallback: true + error: 'location_blocked'.
+    const rBlocked = await post('/api/chat', { language_code: 'en', message: 'I have headache' });
+    assert.equal(rBlocked.status, 502);
+    const bBlocked = await rBlocked.json();
+    assert.equal(bBlocked.error, 'location_blocked');
+    assert.equal(bBlocked.fallback, true);
+
+    // With GROQ_API_KEY set, seamlessly fails over from blocked Gemini to Groq (including audio).
+    process.env.GROQ_API_KEY = 'gsk_test_123';
+    const rGroq = await post('/api/chat', {
+      language_code: 'en',
+      audio: { mimeType: 'audio/webm;codecs=opus', data: 'UklGRg==' },
+    });
+    assert.equal(rGroq.status, 200);
+    const bGroq = await rGroq.json();
+    assert.equal(bGroq.note_state.chief_complaint_original, 'headache');
+    assert.equal(bGroq.note_state.duration_original, 'since morning');
+  } finally {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
     app.locals.fetchFn = null;
   }
 });
