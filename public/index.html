@@ -16,7 +16,7 @@
     <!-- 1. Start -->
     <section id="screen-start" class="card">
       <h1 id="tagline">अपनी तकलीफ़ बोलकर बताइए</h1>
-      <p class="sub">Speak in your own language. A short voice interview prepares a note for the doctor before your turn.</p>
+      <p class="sub">Speak or type in your own language. A live AI healthcare interview prepares an accurate note for the doctor before your turn.</p>
 
       <div id="langs" class="langs" role="radiogroup" aria-label="Language"></div>
 
@@ -34,34 +34,44 @@
       <p id="support" class="hint"></p>
     </section>
 
-    <!-- 2. Conversation -->
-    <section id="screen-talk" class="card" hidden>
-      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
-      <p id="qtext" class="question" aria-live="polite"></p>
+    <!-- 2. Live Voice & AI Conversation -->
+    <section id="screen-talk" class="card talk-card" hidden>
+      <div class="talk-head">
+        <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+        <div class="talk-meta">
+          <span id="aiBadge" class="badge">AI</span>
+          <button id="repeatBtn" type="button" class="link compact"></button>
+          <button id="finishBtn" type="button" class="link compact" hidden></button>
+          <button id="stopBtn" type="button" class="link danger compact"></button>
+        </div>
+      </div>
 
-      <button id="mic" class="mic" aria-label="Speak">
-        <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm6-4a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V19H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.1A6 6 0 0 0 18 11Z"/></svg>
-      </button>
+      <div id="chatLog" class="chat-log" aria-live="polite"></div>
+
+      <div id="capturedBox" class="captured" hidden>
+        <div class="captured-title" id="capturedTitle">Captured for doctor</div>
+        <div id="capturedPills" class="captured-pills"></div>
+      </div>
+
+      <div id="quickReplies" class="quick-replies" hidden></div>
+
+      <div class="voice-controls">
+        <button id="mic" type="button" class="mic" aria-label="Speak">
+          <svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true"><path fill="currentColor" d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm6-4a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V19H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.1A6 6 0 0 0 18 11Z"/></svg>
+        </button>
+        <div class="voice-actions">
+          <button id="sendVoiceBtn" type="button" class="primary small" hidden>Send speech</button>
+          <button id="recordBtn" type="button" class="secondary small" hidden>Record voice clip</button>
+        </div>
+      </div>
+
       <p id="status" class="status"></p>
       <p id="heard" class="heard" aria-live="polite"></p>
 
-      <div id="ynRow" class="yn" hidden>
-        <button id="yesBtn" class="primary big"></button>
-        <button id="noBtn" class="secondary big"></button>
-      </div>
-
-      <details class="typed">
-        <summary id="typeLabel">Type instead</summary>
-        <form id="typeForm">
-          <input id="typeInput" autocomplete="off" aria-label="Your answer">
-          <button class="primary" id="sendBtn">Send</button>
-        </form>
-      </details>
-
-      <div class="row">
-        <button id="repeatBtn" class="link"></button>
-        <button id="stopBtn" class="link danger"></button>
-      </div>
+      <form id="typeForm" class="type-bar">
+        <input id="typeInput" autocomplete="off" aria-label="Your answer" placeholder="Type your symptoms or health question...">
+        <button class="primary" id="sendBtn" type="submit">Send</button>
+      </form>
     </section>
 
     <!-- 3. Urgent -->

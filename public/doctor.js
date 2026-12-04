@@ -37,6 +37,7 @@
 
   function card(n) {
     const desc = (n.descriptors || []).map((d) => `${d.term} = ${d.meaning}`).join(', ');
+    const followUps = (n.follow_ups || []).map((f) => `${f.topic}: ${f.detail}`).join('; ');
     const urgent = n.urgent_flag
       ? `<p class="urgent-reasons">URGENT: ${esc((n.urgent_reasons || []).join('; ') || 'red flag')}</p>`
       : '';
@@ -59,6 +60,7 @@
         ${row('Pertinent negatives', (n.pertinent_negatives || []).join(', '))}
         ${row('Known conditions', conditionsText(n))}
         ${row('Allergies', n.allergies)}
+        ${row('Follow-up details', followUps)}
         ${row('Unclear / unconfirmed', (n.unclear_items || []).join('; '))}
       </dl>
       ${n.english_summary ? `<div class="ai"><b>English summary (AI)</b>\n${esc(n.english_summary)}</div>` : ''}

@@ -27,7 +27,7 @@ test('language data is complete for every language', () => {
     for (const k of L.askOrder) assert.ok(L.symptoms[k], `${code} missing symptom ${k}`);
     for (const k of Object.keys(DATA.en.symptoms)) assert.ok(L.symptoms[k], `${code} missing symptom entry ${k}`);
     for (const id of Object.keys(L.redFlags)) assert.ok(DATA._redFlagReasons[id], `no reason for flag ${id}`);
-    for (const k of ['intro', 'retry', 'redo', 'urgent', 'none']) assert.ok(L[k], `${code} missing ${k}`);
+    for (const k of ['intro', 'retry', 'offTopic', 'redo', 'urgent', 'none']) assert.ok(L[k], `${code} missing ${k}`);
     assert.ok(L.yes.length && L.no.length);
   }
 });
@@ -149,4 +149,45 @@ test('read-back is spoken in the patient language', () => {
   it.answer('ಮೂರು ದಿನದಿಂದ');
   assert.match(it.readback(), /ನಿಮ್ಮ ತೊಂದರೆ/);
   assert.match(it.readback(), /ಜ್ವರ/);
+});
+
+test('off-topic or unrelated words like "knowledge" are rejected and never recorded as medical data', () => {
+  const it = new VS.Intake(DATA, 'en');
+  it.start();
+  let v = it.answer('knowledge');
+  assert.equal(v.id, 'main');
+  assert.equal(v.retry, true);
+  assert.equal(v.offTopic, true);
+  assert.equal(it.d.complaint, '');
+
+  v = it.answer('what is the capital of India');
+  assert.equal(v.id, 'main');
+  assert.equal(v.offTopic, true);
+  assert.equal(it.d.complaint, '');
+  assert.equal(it.note().chief_complaint_original, 'Not stated');
+
+  // Once a real health symptom is shared, it proceeds normally.
+  v = it.answer('fever and body ache');
+  assert.equal(v.id, 'duration');
+  assert.equal(it.d.complaint, 'fever and body ache');
+
+  // Unrelated text on duration is also rejected before saving.
+  v = it.answer('knowledge');
+  assert.equal(v.id, 'duration');
+  assert.equal(v.offTopic, true);
+  assert.equal(it.d.duration, '');
+
+  v = it.answer('two days');
+  assert.ok(v.id !== 'duration');
+  assert.equal(it.d.duration, 'two days');
+});
+
+test('native-script short durations and negatives are accepted cleanly', () => {
+  const it = new VS.Intake(DATA, 'hi');
+  it.start();
+  let v = it.answer('पेट दर्द है');
+  assert.equal(v.id, 'duration');
+  v = it.answer('दो दिन');
+  assert.ok(v.id !== 'duration');
+  assert.equal(it.d.duration, 'दो दिन');
 });

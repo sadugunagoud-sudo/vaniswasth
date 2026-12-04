@@ -22,9 +22,19 @@
       "noMic": "माइक उपलब्ध नहीं है। कृपया लिखकर जवाब दें।",
       "urgentTitle": "कृपया अभी क्लिनिक स्टाफ़ को बताइए",
       "done": "आपका नोट आपके टोकन से जुड़ गया है। कृपया अपने नंबर का इंतज़ार करें।",
-      "summaryTitle": "डॉक्टर के लिए आपका नोट"
+      "summaryTitle": "डॉक्टर के लिए आपका नोट",
+      "thinking": "सोच रही हूँ…",
+      "speaking": "बोल रही हूँ…",
+      "sendVoice": "अभी भेजें",
+      "recordAi": "आवाज़ रिकॉर्ड करें",
+      "stopRecord": "रोकें और भेजें",
+      "typeHint": "या यहाँ लिखें (लक्षण या स्वास्थ्य सवाल)...",
+      "finishNow": "डॉक्टर को भेजें",
+      "finishPrompt": "बस इतना ही बताना था, कृपया सारांश दिखाएँ।",
+      "captured": "दर्ज जानकारी"
     },
     "intro": "नमस्ते, मैं वाणीस्वास्थ्य हूँ। मैं कुछ आसान सवाल पूछूँगी ताकि डॉक्टर आपकी तकलीफ़ जल्दी समझ सकें। मैं डॉक्टर नहीं हूँ। आप कभी भी रुक सकते हैं।",
+    "offTopic": "मैं केवल आपकी सेहत और तकलीफ़ से जुड़े सवालों के लिए मदद कर सकती हूँ। कृपया अपनी स्वास्थ्य समस्या बताइए।",
     "questions": {
       "main": "बताइए, आज आपको क्या तकलीफ़ है?",
       "duration": "यह तकलीफ़ कब से है?",
@@ -105,9 +115,19 @@
       "noMic": "ಮೈಕ್ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಬರೆದು ಉತ್ತರಿಸಿ.",
       "urgentTitle": "ದಯವಿಟ್ಟು ಈಗಲೇ ಕ್ಲಿನಿಕ್ ಸಿಬ್ಬಂದಿಗೆ ತಿಳಿಸಿ",
       "done": "ನಿಮ್ಮ ಟಿಪ್ಪಣಿ ನಿಮ್ಮ ಟೋಕನ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಸಂಖ್ಯೆಗಾಗಿ ಕಾಯಿರಿ.",
-      "summaryTitle": "ವೈದ್ಯರಿಗಾಗಿ ನಿಮ್ಮ ಟಿಪ್ಪಣಿ"
+      "summaryTitle": "ವೈದ್ಯರಿಗಾಗಿ ನಿಮ್ಮ ಟಿಪ್ಪಣಿ",
+      "thinking": "ಯೋಚಿಸುತ್ತಿದ್ದೇನೆ…",
+      "speaking": "ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ…",
+      "sendVoice": "ಈಗ ಕಳುಹಿಸಿ",
+      "recordAi": "ಧ್ವನಿ ರೆಕಾರ್ಡ್ ಮಾಡಿ",
+      "stopRecord": "ನಿಲ್ಲಿಸಿ ಕಳುಹಿಸಿ",
+      "typeHint": "ಅಥವಾ ಇಲ್ಲಿ ಬರೆಯಿರಿ (ಆರೋಗ್ಯ ತೊಂದರೆ ಅಥವಾ ಪ್ರಶ್ನೆ)...",
+      "finishNow": "ವೈದ್ಯರಿಗೆ ಕಳುಹಿಸಿ",
+      "finishPrompt": "ಇಷ್ಟೇ ಹೇಳಬೇಕಾಗಿತ್ತು, ದಯವಿಟ್ಟು ಸಾರಾಂಶ ತೋರಿಸಿ.",
+      "captured": "ಸಂಗ್ರಹಿಸಿದ ಮಾಹಿತಿ"
     },
     "intro": "ನಮಸ್ಕಾರ, ನಾನು ವಾಣಿಸ್ವಾಸ್ಥ್ಯ. ವೈದ್ಯರು ನಿಮ್ಮ ತೊಂದರೆಯನ್ನು ಬೇಗ ಅರ್ಥ ಮಾಡಿಕೊಳ್ಳಲು ಕೆಲವು ಸರಳ ಪ್ರಶ್ನೆಗಳನ್ನು ಕೇಳುತ್ತೇನೆ. ನಾನು ವೈದ್ಯರಲ್ಲ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ನಿಲ್ಲಿಸಬಹುದು.",
+    "offTopic": "ನಾನು ನಿಮ್ಮ ಆರೋಗ್ಯ ಮತ್ತು ತೊಂದರೆಗೆ ಸಂಬಂಧಿಸಿದ ಮಾಹಿತಿಯನ್ನು ಮಾತ್ರ ತೆಗೆದುಕೊಳ್ಳಬಲ್ಲೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಆರೋಗ್ಯ ಸಮಸ್ಯೆಯನ್ನು ಹೇಳಿ.",
     "questions": {
       "main": "ಹೇಳಿ, ಇಂದು ನಿಮಗೆ ಏನು ತೊಂದರೆ ಇದೆ?",
       "duration": "ಈ ತೊಂದರೆ ಎಷ್ಟು ದಿನದಿಂದ ಇದೆ?",
@@ -189,9 +209,19 @@
       "noMic": "மைக் கிடைக்கவில்லை. தயவுசெய்து எழுதிப் பதிலளிக்கவும்.",
       "urgentTitle": "தயவுசெய்து உடனே கிளினிக் ஊழியரிடம் சொல்லுங்கள்",
       "done": "உங்கள் குறிப்பு உங்கள் டோக்கனுடன் இணைக்கப்பட்டது. உங்கள் எண்ணுக்காக காத்திருக்கவும்.",
-      "summaryTitle": "மருத்துவருக்கான உங்கள் குறிப்பு"
+      "summaryTitle": "மருத்துவருக்கான உங்கள் குறிப்பு",
+      "thinking": "யோசிக்கிறேன்…",
+      "speaking": "பேசுகிறேன்…",
+      "sendVoice": "இப்போது அனுப்பு",
+      "recordAi": "குரல் பதிவு செய்",
+      "stopRecord": "நிறுத்தி அனுப்பு",
+      "typeHint": "அல்லது இங்கே எழுதுங்கள் (உடல்நலப் பிரச்சினை அல்லது கேள்வி)...",
+      "finishNow": "மருத்துவருக்கு அனுப்பு",
+      "finishPrompt": "இவ்வளவுதான் சொல்ல வேண்டும், சுருக்கத்தைக் காட்டுங்கள்.",
+      "captured": "சேகரித்த விவரங்கள்"
     },
     "intro": "வணக்கம், நான் வாணிஸ்வாஸ்த். மருத்துவர் உங்கள் பிரச்சினையை விரைவாகப் புரிந்துகொள்ள சில எளிய கேள்விகள் கேட்கிறேன். நான் மருத்துவர் அல்ல. நீங்கள் எப்போது வேண்டுமானாலும் நிறுத்தலாம்.",
+    "offTopic": "உங்கள் உடல்நலம் மற்றும் அறிகுறிகள் தொடர்பான தகவல்களை மட்டுமே என்னால் பதிவு செய்ய முடியும். தயவுசெய்து உங்கள் உடல்நலப் பிரச்சினையைச் சொல்லுங்கள்.",
     "questions": {
       "main": "சொல்லுங்கள், இன்று உங்களுக்கு என்ன பிரச்சினை?",
       "duration": "இந்தப் பிரச்சினை எவ்வளவு நாளாக இருக்கிறது?",
@@ -273,9 +303,19 @@
       "noMic": "Microphone not available. Please type your answer.",
       "urgentTitle": "Please tell the clinic staff right now",
       "done": "Your note is attached to your token. Please wait for your number.",
-      "summaryTitle": "Your note for the doctor"
+      "summaryTitle": "Your note for the doctor",
+      "thinking": "Thinking…",
+      "speaking": "Speaking…",
+      "sendVoice": "Send speech",
+      "recordAi": "Record voice clip",
+      "stopRecord": "Stop & send",
+      "typeHint": "Or type your symptoms or health question here…",
+      "finishNow": "Finish & send",
+      "finishPrompt": "That is all I have, please summarize so I can confirm.",
+      "captured": "Captured for doctor"
     },
     "intro": "Hello, I am VaniSwasth. I will ask a few simple questions so the doctor can understand your problem faster. I am not a doctor. You can stop at any time.",
+    "offTopic": "I can only help with your health symptoms and medical details for the clinic visit. Please tell me what health problem you are having.",
     "questions": {
       "main": "Please tell me, what problem are you having today?",
       "duration": "Since how long have you had this problem?",

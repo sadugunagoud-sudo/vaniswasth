@@ -98,6 +98,122 @@
 
   const isShortNo = (text, L) => yesNo(text, L) === 'no' && tokens(text).length <= 3;
 
+  // ---------- healthcare domain guard (deterministic offline fallback) ----------
+  const OFF_TOPIC_EXACT = new Set([
+    'knowledge', 'information', 'info', 'test', 'testing', 'hello', 'hi', 'hey',
+    'namaste', 'namaskara', 'vanakkam', 'ok', 'okay', 'hmm', 'hm', 'uh', 'um',
+    'asdf', 'qwerty', 'xyz', 'abc', 'abcd', 'lol', 'haha', 'weather', 'cricket',
+    'football', 'news', 'joke', 'jokes', 'music', 'movie', 'game', 'coding',
+    'python', 'java', 'chatgpt', 'gemini', 'ai', 'google', 'wikipedia', 'time',
+    'date', 'random', 'something', 'anything', 'nothing', 'bye', 'thanks', 'thank you'
+  ]);
+
+  const OFF_TOPIC_PHRASES = [
+    'capital of', 'who is the', 'what is the weather', 'tell me a joke', 'write a poem',
+    'write code', 'cricket score', 'stock price', 'solve this', 'translate this',
+    'how are you', 'what is your name', 'who made you', 'general knowledge'
+  ];
+
+  // Broad multilingual stems indicating the user is talking about health, body, duration, or medicines.
+  const HEALTH_STEMS = [
+    'pain', 'ache', 'hurt', 'sore', 'fever', 'cough', 'cold', 'flu', 'sick', 'ill', 'unwell',
+    'dizzy', 'vomit', 'nausea', 'head', 'stomach', 'belly', 'tummy', 'chest', 'heart', 'lung',
+    'breath', 'throat', 'ear', 'eye', 'nose', 'tooth', 'teeth', 'mouth', 'tongue', 'neck',
+    'back', 'shoulder', 'arm', 'hand', 'leg', 'knee', 'foot', 'ankle', 'joint', 'muscle',
+    'skin', 'rash', 'itch', 'swelling', 'swollen', 'burn', 'bleed', 'blood', 'wound', 'cut',
+    'injury', 'fracture', 'fall', 'fell', 'weak', 'tired', 'fatigue', 'sleep', 'insomnia',
+    'appetite', 'urine', 'stool', 'motion', 'diarr', 'constipat', 'acid', 'gas', 'bloat',
+    'sugar', 'diabet', 'bp', 'pressure', 'thyroid', 'asthma', 'allergy', 'allergic', 'tb',
+    'infection', 'malaria', 'dengue', 'typhoid', 'jaundice', 'tablet', 'pill', 'medicine',
+    'meds', 'syrup', 'inhaler', 'insulin', 'injection', 'doctor', 'clinic', 'hospital',
+    'symptom', 'disease', 'problem', 'issue', 'suffering', 'pregnant', 'period', 'cramp',
+    'dard', 'bukhar', 'khansi', 'jukam', 'zukam', 'saans', 'chakkar', 'ulti', 'pet', 'sir',
+    'sar', 'chhati', 'seena', 'gala', 'kaan', 'aankh', 'naak', 'daant', 'kamar', 'pair',
+    'haath', 'ghutna', 'khujli', 'sujan', 'suj', 'jalan', 'chot', 'khoon', 'kamzori',
+    'thakan', 'dast', 'kabz', 'peshab', 'dawa', 'dawai', 'goli', 'bimari', 'taklif', 'takleef',
+    'nov', 'novu', 'jwara', 'kemmu', 'usir', 'tale', 'hotte', 'ede', 'gantalu', 'kalu',
+    'kai', 'bennu', 'rakta', 'aushadhi', 'matre', 'rog', 'tondare', 'sustu', 'bhedi', 'vanti',
+    'vali', 'kaichal', 'irumal', 'moochu', 'thalai', 'vayiru', 'nenju', 'thondai', 'marundhu',
+    'noi', 'pirachinai', 'ratham', 'sorvu',
+    'दर्द', 'बुखार', 'खांसी', 'खाँसी', 'सांस', 'साँस', 'चक्कर', 'उल्टी', 'पेट', 'सिर', 'सर',
+    'छाती', 'सीने', 'गला', 'कान', 'आंख', 'आँख', 'नाक', 'दांत', 'दाँत', 'कमर', 'पैर', 'हाथ',
+    'घुटना', 'खुजली', 'सूजन', 'जलन', 'चोट', 'खून', 'कमजोरी', 'थकान', 'दस्त', 'कब्ज',
+    'पेशाब', 'दवा', 'दवाई', 'गोली', 'बीमारी', 'तकलीफ', 'तकलीफ़', 'शुगर', 'बीपी', 'एलर्जी',
+    'ನೋವು', 'ಜ್ವರ', 'ಕೆಮ್ಮು', 'ಉಸಿರು', 'ಉಸಿರಾಟ', 'ತಲೆ', 'ಹೊಟ್ಟೆ', 'ಎದೆ', 'ಗಂಟಲು', 'ಕಿವಿ',
+    'ಕಣ್ಣು', 'ಮೂಗು', 'ಹಲ್ಲು', 'ಬೆನ್ನು', 'ಕಾಲು', 'ಕೈ', 'ತುರಿಕೆ', 'ಊತ', 'ರಕ್ತ', 'ಸುಸ್ತು',
+    'ಭೇದಿ', 'ವಾಂತಿ', 'ಔಷಧಿ', 'ಮಾತ್ರೆ', 'ಕಾಯಿಲೆ', 'ತೊಂದರೆ', 'ಸಕ್ಕರೆ', 'ಬಿಪಿ', 'ಅಲರ್ಜಿ',
+    'வலி', 'காய்ச்சல்', 'இருமல்', 'மூச்சு', 'தலை', 'வயிறு', 'நெஞ்சு', 'தொண்டை', 'காது',
+    'கண்', 'மூக்கு', 'பல்', 'முதுகு', 'கால்', 'கை', 'அரிப்பு', 'வீக்கம்', 'ரத்தம்', 'இரத்தம்',
+    'சோர்வு', 'பேதி', 'வாந்தி', 'மருந்து', 'மாத்திரை', 'நோய்', 'பிரச்சினை', 'சர்க்கரை', 'ஒவ்வாமை'
+  ];
+
+  const DURATION_STEMS = [
+    'day', 'days', 'week', 'weeks', 'month', 'months', 'year', 'years', 'hour', 'hours',
+    'min', 'minute', 'minutes', 'today', 'yesterday', 'tonight', 'morning', 'evening',
+    'night', 'ago',
+    'din', 'dino', 'hafta', 'hafte', 'mahina', 'mahine', 'saal', 'ghante', 'ghanta',
+    'aaj', 'kal', 'parso', 'subah', 'shaam', 'raat', 'abhi',
+    'dina', 'dinagalu', 'vaara', 'tingalu', 'varsha', 'gante', 'ninne', 'ivattu',
+    'naal', 'naatkal', 'vaaram', 'maatham', 'varusham', 'mani', 'innikku', 'netru', 'iravu', 'kaalai',
+    'दिन', 'दिनों', 'हफ्ता', 'हफ्ते', 'महीना', 'महीने', 'साल', 'घंटे', 'घंटा', 'आज', 'कल', 'परसों',
+    'सुबह', 'शाम', 'रात', 'अभी',
+    'ದಿನ', 'ದಿನದಿಂದ', 'ವಾರ', 'ತಿಂಗಳು', 'ವರ್ಷ', 'ಗಂಟೆ', 'ಇಂದು', 'ನಿನ್ನೆ', 'ಬೆಳಿಗ್ಗೆ', 'ರಾತ್ರಿ',
+    'நாள்', 'நாளாக', 'நாட்கள்', 'வாரம்', 'மாதம்', 'வருடம்', 'மணி', 'இன்று', 'நேற்று', 'காலை', 'இரவு'
+  ];
+
+  function hasAnyStem(t, tk, stems) {
+    return stems.some((s) => (/^[a-z]{1,3}$/.test(s) ? tk.includes(s) : t.includes(s)));
+  }
+
+  function isPlausibleInput(text, step, L, EN) {
+    const t = norm(text);
+    const tk = tokens(text);
+    if (!t || !tk.length) return { ok: false, reason: 'empty' };
+
+    if (step === 'conditions' || step === 'allergy') {
+      const yn = yesNo(text, L);
+      if (yn === 'no' || /\b(none|nil|nothing|no medicine|no allergy)\b/i.test(t)) return { ok: true };
+    }
+
+    if (OFF_TOPIC_PHRASES.some((p) => t.includes(p)) && !hasAnyStem(t, tk, HEALTH_STEMS)) {
+      return { ok: false, reason: 'off_topic' };
+    }
+    if (tk.every((tok) => OFF_TOPIC_EXACT.has(tok) || /^\d+$/.test(tok))) {
+      const yn = yesNo(text, L);
+      if (yn && YN_STEPS.has(step)) return { ok: true };
+      return { ok: false, reason: 'off_topic' };
+    }
+
+    const hasSymptomOrCond =
+      detectSymptoms(text, L, EN).length > 0 ||
+      detectConditions(text, L).length > 0 ||
+      detectDescriptors(text, L).length > 0 ||
+      hasAnyStem(t, tk, HEALTH_STEMS);
+
+    if (step === 'main') {
+      if (hasSymptomOrCond) return { ok: true };
+      // Allow multi-word descriptions in native scripts that may use unfamiliar regional phrasing,
+      // but reject isolated non-health words like "knowledge" or "book".
+      if (tk.length >= 3 && !OFF_TOPIC_PHRASES.some((p) => t.includes(p))) return { ok: true };
+      return { ok: false, reason: 'off_topic' };
+    }
+
+    if (step === 'duration') {
+      if (hasAnyStem(t, tk, DURATION_STEMS) || hasSymptomOrCond) return { ok: true };
+      if (/\d/.test(t) && tk.length >= 2) return { ok: true };
+      return { ok: false, reason: 'off_topic' };
+    }
+
+    if (step === 'conditions' || step === 'allergy') {
+      const yn = yesNo(text, L);
+      if (yn === 'yes' && tk.length <= 2) return { ok: false, reason: 'needs_detail' };
+      if (hasSymptomOrCond || tk.length >= 2) return { ok: true };
+      return { ok: false, reason: 'off_topic' };
+    }
+
+    return { ok: true };
+  }
+
   // ---------- the intake conversation ----------
   const YN_STEPS = new Set(['chest_check', 'fever', 'cough', 'breath', 'dizzy', 'vomit', 'confirm']);
 
@@ -200,10 +316,19 @@
       return this.view();
     }
 
-    retry() {
+    retry(reason) {
+      const isOffTopic = reason === 'off_topic' || reason === 'needs_detail';
+      const prefix = isOffTopic ? (this.L.offTopic || this.L.retry) : this.L.retry;
+
+      // On the primary complaint step, never accept unrelated words like "knowledge" or skip ahead silently.
+      if (isOffTopic && this.step === 'main') {
+        this.tries++;
+        return { ...this.view(prefix), retry: true, offTopic: true };
+      }
+
       if (this.tries < 1) {
         this.tries++;
-        return { ...this.view(this.L.retry), retry: true };
+        return { ...this.view(prefix), retry: true, offTopic: isOffTopic };
       }
       this.d.unclear.push(`No clear answer to: "${this.questionText(this.step)}"`);
       if (this.step === 'main') {
@@ -234,13 +359,18 @@
       const text = String(raw || '').trim();
       const asked = this.questionText(this.step);
       this.d.transcript.push({ q: asked, a: text });
-      if (!text) return this.retry();
+      if (!text) return this.retry('empty');
 
       const flags = detectRedFlags(text, this.data);
       if (flags.length) return this.urgent(flags);
 
       const { L, d, EN } = this;
       const step = this.step;
+
+      if (!YN_STEPS.has(step)) {
+        const check = isPlausibleInput(text, step, L, EN);
+        if (!check.ok) return this.retry(check.reason);
+      }
 
       if (step === 'main') {
         d.complaint = text;
@@ -306,13 +436,12 @@
     note() {
       const { L, d } = this;
       const labelEn = (k) => L.symptoms[k].en;
-      const chiefTranscript = d.transcript.find((t) => t.a) || { a: '' };
       return {
         patient_language: L.english,
         language_code: L.code,
         urgent_flag: d.urgent.length > 0,
         urgent_reasons: d.urgent.map((u) => u.reason),
-        chief_complaint_original: d.complaint || chiefTranscript.a,
+        chief_complaint_original: d.complaint || 'Not stated',
         duration_original: d.duration || 'Not stated',
         descriptors: d.descriptors,
         associated_symptoms: d.present.map(labelEn),
@@ -329,5 +458,5 @@
     }
   }
 
-  return { norm, tokens, langsOf, detectRedFlags, detectSymptoms, detectDescriptors, detectConditions, yesNo, Intake, YN_STEPS };
+  return { norm, tokens, langsOf, detectRedFlags, detectSymptoms, detectDescriptors, detectConditions, yesNo, isPlausibleInput, Intake, YN_STEPS };
 });

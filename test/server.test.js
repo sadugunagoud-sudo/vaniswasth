@@ -7,6 +7,8 @@ const path = require('path');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-'));
 delete process.env.ANTHROPIC_API_KEY;
+delete process.env.GEMINI_API_KEY;
+delete process.env.GOOGLE_API_KEY;
 const app = require('../server.js');
 
 let server;
@@ -83,4 +85,176 @@ test('demo seed is idempotent', async () => {
   await post('/api/demo/seed');
   const list = await (await fetch(base + '/api/notes')).json();
   assert.equal(list.filter((x) => x.token_id === 'T-101').length, 1);
+});
+
+test('/api/chat returns fallback 503 when GEMINI_API_KEY is not set', async () => {
+  const r = await post('/api/chat', { language_code: 'en', message: 'I have fever' });
+  assert.equal(r.status, 503);
+  const body = await r.json();
+  assert.equal(body.fallback, true);
+  assert.match(body.message, /not set/i);
+});
+
+test('/api/chat integrates Gemini, rejects off-topic "knowledge", handles audio MIME, and preserves safety layer', async () => {
+  process.env.GEMINI_API_KEY = 'test-key-123';
+  const calls = [];
+  app.locals.fetchFn = async (url, opts) => {
+    calls.push({ url, body: JSON.parse(opts.body) });
+    const reqText = calls[calls.length - 1].body.contents[0].parts[0].text;
+    let payload;
+    if (reqText.includes('"knowledge"')) {
+      payload = {
+        patient_transcript: 'knowledge',
+        corrected_interpretation: '',
+        input_category: 'off_topic',
+        reply_to_patient: 'I can only help with health symptoms. What health problem are you facing today?',
+        speak_text: 'I can only help with health symptoms. What health problem are you facing today?',
+        suggested_replies: [],
+        is_urgent: false,
+        urgent_reason: '',
+        ready_for_confirmation: false,
+        readback_summary: '',
+        completed: false,
+        english_clinical_summary: '',
+        note_updates: {
+          has_updates: true,
+          chief_complaint_original: 'should be ignored because off_topic',
+          duration_original: '',
+          descriptors: [],
+          associated_symptoms_add: [],
+          pertinent_negatives_add: [],
+          known_conditions_text: '',
+          known_conditions_detected_add: [],
+          allergies: '',
+          follow_up_qa_add: [],
+        },
+      };
+    } else if (calls[calls.length - 1].body.contents[0].parts.some((p) => p.inlineData)) {
+      payload = {
+        patient_transcript: 'वह बेहोश हो गए हैं',
+        corrected_interpretation: '',
+        input_category: 'valid_medical',
+        reply_to_patient: 'Okay, telling me more.',
+        speak_text: 'Okay, telling me more.',
+        suggested_replies: [],
+        is_urgent: false,
+        urgent_reason: '',
+        ready_for_confirmation: false,
+        readback_summary: '',
+        completed: false,
+        english_clinical_summary: '',
+        note_updates: {
+          has_updates: false,
+          chief_complaint_original: '',
+          duration_original: '',
+          descriptors: [],
+          associated_symptoms_add: [],
+          pertinent_negatives_add: [],
+          known_conditions_text: '',
+          known_conditions_detected_add: [],
+          allergies: '',
+          follow_up_qa_add: [],
+        },
+      };
+    } else {
+      payload = {
+        patient_transcript: 'I have dry cough since 3 days',
+        corrected_interpretation: '',
+        input_category: 'valid_medical',
+        reply_to_patient: 'I understand you have had a dry cough for 3 days. Do you also have fever or throat pain?',
+        speak_text: 'I understand you have had a dry cough for 3 days. Do you also have fever or throat pain?',
+        suggested_replies: ['Fever', 'Throat pain', 'Neither'],
+        is_urgent: false,
+        urgent_reason: '',
+        ready_for_confirmation: false,
+        readback_summary: '',
+        completed: false,
+        english_clinical_summary: 'Chief complaint: dry cough for 3 days.',
+        note_updates: {
+          has_updates: true,
+          chief_complaint_original: 'dry cough',
+          duration_original: '3 days',
+          descriptors: [],
+          associated_symptoms_add: ['Cough'],
+          pertinent_negatives_add: [],
+          known_conditions_text: '',
+          known_conditions_detected_add: [],
+          allergies: '',
+          follow_up_qa_add: [{ topic: 'Cough type', detail: 'Dry cough' }],
+        },
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] }),
+    };
+  };
+
+  try {
+    // 1. Off-topic "knowledge" must never write to note_state even if note_updates had fields.
+    const r1 = await post('/api/chat', { language_code: 'en', message: 'knowledge' });
+    assert.equal(r1.status, 200);
+    const b1 = await r1.json();
+    assert.equal(b1.input_category, 'off_topic');
+    assert.equal(b1.note_state.chief_complaint_original, '');
+
+    // 2. Valid symptom updates note_state and persists follow_ups + english_summary on save.
+    const r2 = await post('/api/chat', { language_code: 'en', message: 'I have dry cough since 3 days', note_state: b1.note_state });
+    assert.equal(r2.status, 200);
+    const b2 = await r2.json();
+    assert.equal(b2.note_state.chief_complaint_original, 'dry cough');
+    assert.equal(b2.note_state.duration_original, '3 days');
+    assert.equal(b2.note_state.follow_ups[0].detail, 'Dry cough');
+    assert.match(b2.note_state.english_summary, /dry cough/i);
+
+    const saved = await post('/api/notes', { token_id: '888', language_code: 'en', note: b2.note_state });
+    assert.equal(saved.status, 201);
+    const list = await (await fetch(base + '/api/notes')).json();
+    const n888 = list.find((x) => x.token_id === '888');
+    assert.equal(n888.follow_ups[0].topic, 'Cough type');
+    assert.match(n888.english_summary, /dry cough/i);
+
+    // 3. Audio with ";codecs=opus" strips codec parameter and deterministic red-flag catches transcribed audio.
+    const r3 = await post('/api/chat', {
+      language_code: 'hi',
+      audio: { mimeType: 'audio/webm;codecs=opus', data: 'UklGRg==' },
+    });
+    assert.equal(r3.status, 200);
+    const b3 = await r3.json();
+    assert.equal(calls[2].body.contents[0].parts[1].inlineData.mimeType, 'audio/webm');
+    assert.equal(b3.is_urgent, true);
+
+    // 4. Deterministic pre-check red flag skips Gemini call completely.
+    const countBefore = calls.length;
+    const r4 = await post('/api/chat', { language_code: 'hi', message: 'वो बेहोश हो गए हैं' });
+    assert.equal(r4.status, 200);
+    const b4 = await r4.json();
+    assert.equal(b4.is_urgent, true);
+    assert.equal(calls.length, countBefore);
+  } finally {
+    delete process.env.GEMINI_API_KEY;
+    app.locals.fetchFn = null;
+  }
+});
+
+test('/api/notes/:id/summary works with Gemini when GEMINI_API_KEY is set', async () => {
+  process.env.GEMINI_API_KEY = 'test-key-summary';
+  app.locals.fetchFn = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      candidates: [{ content: { parts: [{ text: 'Chief complaint: Fever for 2 days. Allergies: None reported.' }] } }],
+    }),
+  });
+  try {
+    const list = await (await fetch(base + '/api/notes')).json();
+    const r = await post(`/api/notes/${list[0].id}/summary`);
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    assert.match(body.english_summary, /Fever for 2 days/i);
+  } finally {
+    delete process.env.GEMINI_API_KEY;
+    app.locals.fetchFn = null;
+  }
 });
