@@ -415,3 +415,68 @@ test('/api/chat auto-discovers working Groq model when configured model does not
     app.locals.fetchFn = null;
   }
 });
+
+test('/api/chat fails over seamlessly on Groq 429 rate limit and strips transcript from prompt context', async () => {
+  process.env.GROQ_API_KEY = 'gsk_test_429';
+  let capturedPrompt = '';
+  app.locals.fetchFn = async (url, opts) => {
+    if (String(url).includes('/openai/v1/chat/completions')) {
+      const body = JSON.parse(opts.body);
+      capturedPrompt = body.messages[1].content;
+      if (body.model === 'openai/gpt-oss-120b') {
+        return {
+          ok: false,
+          status: 429,
+          json: async () => ({ error: { message: 'Rate limit reached for model openai/gpt-oss-120b on tokens per minute (TPM)' } }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  patient_transcript: 'Penicillin',
+                  corrected_interpretation: '',
+                  input_category: 'valid_medical',
+                  reply_to_patient: 'Noted Penicillin allergy. Let me summarize for confirmation.',
+                  speak_text: 'Noted Penicillin allergy. Let me summarize for confirmation.',
+                  suggested_replies: ['Yes, correct', 'No, change'],
+                  is_urgent: false,
+                  urgent_reason: '',
+                  ready_for_confirmation: true,
+                  readback_summary: 'Chest pain, fever and cough for 3 days. Allergic to Penicillin.',
+                  completed: false,
+                  english_clinical_summary: 'Chest pain, fever, cough x3d; Penicillin allergy.',
+                  note_updates: { has_updates: true, allergies: 'Penicillin' },
+                }),
+              },
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error('Unexpected URL: ' + url);
+  };
+
+  try {
+    const r = await post('/api/chat', {
+      language_code: 'en',
+      message: 'Penicillin',
+      note_state: {
+        chief_complaint_original: 'pain, fever and cough',
+        transcript: [{ q: 'q1', a: 'LONG_TRANSCRIPT_SHOULD_NOT_REPEAT' }],
+      },
+    });
+    assert.equal(r.status, 200);
+    const b = await r.json();
+    assert.equal(b.model, 'openai/gpt-oss-20b');
+    assert.equal(b.note_state.allergies, 'Penicillin');
+    assert.ok(!capturedPrompt.includes('LONG_TRANSCRIPT_SHOULD_NOT_REPEAT'));
+  } finally {
+    delete process.env.GROQ_API_KEY;
+    app.locals.fetchFn = null;
+  }
+});
