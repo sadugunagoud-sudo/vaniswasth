@@ -6,6 +6,8 @@ services:
     environment:
       # All optional. The app starts and shows its main screen with none of these set.
       - PORT=3000
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-sonnet-5-5}
       - RETENTION_HOURS=${RETENTION_HOURS:-24}

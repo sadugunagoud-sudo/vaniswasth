@@ -14,8 +14,8 @@ docker compose up --build
 
 Then open **http://localhost:3000** (patient kiosk) and **http://localhost:3000/doctor.html** (doctor dashboard).
 
-- No API keys are needed. The main screen, the voice interview, red-flag alerts and the dashboard all work without a `.env` file.
-- The only optional feature that needs a key is the AI English summary on the dashboard. Without a key it shows **"key not set"**. To enable it, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`.
+- **Live Gemini AI mode (recommended):** Copy `.env.example` to `.env` (or add `GEMINI_API_KEY` in Render Environment Variables) and set `GEMINI_API_KEY`. This enables live ChatGPT-style healthcare conversations, dynamic follow-up questions, off-topic/non-medical input rejection, direct Gemini audio voice clip understanding (`Record voice clip`), speech-to-text word correction, and automatic English clinical summaries.
+- **No-key / offline fallback mode:** Even without API keys, the deterministic intake engine, continuous Web Speech voice capture, off-topic word guard, red-flag alerts, and doctor dashboard still run.
 
 Without Docker: `npm install && npm start` (Node 18+), then open http://localhost:3000.
 

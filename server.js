@@ -5,14 +5,31 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const VS = require('./public/shared.js');
+const gemini = require('./lib/gemini.js');
+
+// Lightweight .env loader (no external dependency required; skipped during node --test).
+if (!process.env.NODE_TEST_CONTEXT) {
+  try {
+    const envPath = path.join(__dirname, '.env');
+    if (fs.existsSync(envPath)) {
+      for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+        const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+        if (!m || process.env[m[1]] !== undefined) continue;
+        process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2').trim();
+      }
+    }
+  } catch (_) {}
+}
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'storage');
 const RETENTION_HOURS = Number(process.env.RETENTION_HOURS) || 24;
-// A copied-but-unedited .env.example placeholder counts as "not set".
-const rawKey = (process.env.ANTHROPIC_API_KEY || '').trim();
-const ANTHROPIC_API_KEY = /^your-/i.test(rawKey) ? '' : rawKey;
-const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+
+function getAnthropicConfig() {
+  const rawKey = (process.env.ANTHROPIC_API_KEY || '').trim();
+  const key = /^your-/i.test(rawKey) ? '' : rawKey;
+  return { key, model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5' };
+}
 
 const LANG_DATA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'languages.json'), 'utf8'));
 const NOTES_FILE = path.join(DATA_DIR, 'notes.json');
@@ -62,12 +79,18 @@ function sanitizeNote(body) {
     .slice(0, 60)
     .map((t) => ({ q: clip(t && t.q, 600), a: clip(t && t.a, 1000) }));
 
-  // Defence in depth: re-run the deterministic red-flag rules on the raw transcript server-side.
-  const flags = VS.detectRedFlags(transcript.map((t) => t.a).join(' . '), LANG_DATA);
+  // Defence in depth: re-run the deterministic red-flag rules on the raw transcript & complaint server-side.
+  const combinedText = [note.chief_complaint_original, ...transcript.map((t) => t.a)].filter(Boolean).join(' . ');
+  const flags = VS.detectRedFlags(combinedText, LANG_DATA);
   const reasons = new Set((Array.isArray(note.urgent_reasons) ? note.urgent_reasons : []).map((r) => clip(r, 200)));
   for (const f of flags) reasons.add(f.reason);
 
   const list = (v) => (Array.isArray(v) ? v.slice(0, 30).map((x) => clip(x, 120)) : []);
+  const followUps = (Array.isArray(note.follow_ups) ? note.follow_ups : [])
+    .slice(0, 20)
+    .map((f) => ({ topic: clip(f && f.topic, 80), detail: clip(f && f.detail, 240) }))
+    .filter((f) => f.topic && f.detail);
+
   return {
     id: crypto.randomUUID(),
     token_id: clip(body.token_id, 20).trim() || 'T-' + String(100 + notes.length + 1),
@@ -87,10 +110,11 @@ function sanitizeNote(body) {
       detected: list(note.known_conditions && note.known_conditions.detected),
     },
     allergies: clip(note.allergies, 300),
+    follow_ups: followUps,
     unclear_items: list(note.unclear_items),
     transcript,
     status: 'waiting',
-    english_summary: '',
+    english_summary: clip(note.english_summary, 2000),
     created_at: new Date().toISOString(),
   };
 }
@@ -105,22 +129,71 @@ function sorted() {
 
 // ---------- app ----------
 const app = express();
-app.use(express.json({ limit: '100kb' }));
+const chatJsonParser = express.json({ limit: '8mb' });
+const defaultJsonParser = express.json({ limit: '100kb' });
+app.use((req, res, next) => (req.path === '/api/chat' ? chatJsonParser(req, res, next) : defaultJsonParser(req, res, next)));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 app.get('/api/config', (_req, res) => {
+  const geminiKey = gemini.getGeminiKey(process.env);
+  const { key: anthropicKey } = getAnthropicConfig();
   res.json({
-    llm: Boolean(ANTHROPIC_API_KEY),
-    llmMessage: ANTHROPIC_API_KEY
-      ? 'AI English summary enabled'
-      : 'ANTHROPIC_API_KEY not set. The AI English summary is off; everything else works without keys.',
+    llm: Boolean(geminiKey || anthropicKey),
+    liveAi: Boolean(geminiKey),
+    provider: geminiKey ? 'gemini' : anthropicKey ? 'anthropic' : null,
+    model: geminiKey ? gemini.getGeminiModels(process.env)[0] : null,
+    llmMessage: geminiKey
+      ? 'Live AI intake & summary enabled (Gemini)'
+      : anthropicKey
+        ? 'AI English summary enabled (Anthropic). Set GEMINI_API_KEY for live conversational intake.'
+        : 'GEMINI_API_KEY not set. Live AI conversation and AI English summary are off (offline guard mode active).',
     retentionHours: RETENTION_HOURS,
   });
 });
 
 app.get('/api/languages', (_req, res) => res.json(LANG_DATA));
+
+// Live Gemini conversational intake endpoint (supports text + base64 audio clips).
+app.post('/api/chat', async (req, res) => {
+  const geminiKey = gemini.getGeminiKey(process.env);
+  if (!geminiKey) {
+    return res.status(503).json({
+      error: 'key not set',
+      fallback: true,
+      message: 'GEMINI_API_KEY not set. Add GEMINI_API_KEY to .env or Render environment variables.',
+    });
+  }
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const langCode = LANG_DATA[body.language_code] && !String(body.language_code).startsWith('_') ? body.language_code : 'en';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
+  const audio = body.audio && typeof body.audio === 'object' ? body.audio : null;
+
+  if (!message && !(audio && audio.data)) {
+    return res.status(400).json({ error: 'empty input', message: 'Provide message text or audio.' });
+  }
+
+  try {
+    const result = await gemini.runChatTurn({
+      apiKey: geminiKey,
+      models: gemini.getGeminiModels(process.env),
+      langData: LANG_DATA,
+      langCode,
+      message,
+      audio,
+      history: body.history,
+      noteState: body.note_state,
+      lastAssistantQuestion: body.last_question,
+      readyForConfirmation: Boolean(body.ready_for_confirmation),
+      fetchFn: app.locals.fetchFn || fetch,
+    });
+    res.json(result);
+  } catch (err) {
+    const status = err.status || 502;
+    res.status(status).json({ error: 'ai error', message: err.message || 'Gemini chat failed' });
+  }
+});
 
 app.get('/api/notes', (_req, res) => res.json(sorted()));
 
@@ -150,30 +223,47 @@ app.delete('/api/notes/:id', (req, res) => {
   res.json({ deleted: true });
 });
 
-// Optional: LLM-written English summary of the transcript. Needs a key; otherwise says so.
+// Optional: LLM-written English summary of the transcript. Uses Gemini first, or Anthropic if configured.
 app.post('/api/notes/:id/summary', async (req, res) => {
   const n = notes.find((x) => x.id === req.params.id);
   if (!n) return res.status(404).json({ error: 'not found' });
-  if (!ANTHROPIC_API_KEY) {
-    return res.status(503).json({ error: 'key not set', message: 'ANTHROPIC_API_KEY not set. Add it to .env to enable AI English summaries.' });
-  }
-  try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({
-        model: ANTHROPIC_MODEL,
-        max_tokens: 600,
-        system:
-          'You turn a patient symptom-intake transcript (regional Indian language) into a short English clinical note for a doctor. ' +
-          'Use only what the patient said. Never diagnose, never suggest medicines. ' +
-          'Format: Chief complaint; Duration; Associated symptoms; Pertinent negatives; Conditions/medicines (patient-reported); Allergies; Unclear items.',
-        messages: [{ role: 'user', content: JSON.stringify({ language: n.patient_language, transcript: n.transcript }) }],
-      }),
+  const geminiKey = gemini.getGeminiKey(process.env);
+  const { key: anthropicKey, model: anthropicModel } = getAnthropicConfig();
+
+  if (!geminiKey && !anthropicKey) {
+    return res.status(503).json({
+      error: 'key not set',
+      message: 'GEMINI_API_KEY not set. Add it to .env or Render environment variables to enable AI English summaries.',
     });
-    const j = await r.json();
-    if (!r.ok) return res.status(502).json({ error: 'llm error', message: (j.error && j.error.message) || 'LLM request failed' });
-    n.english_summary = (j.content || []).map((c) => c.text || '').join('\n').trim();
+  }
+
+  const fetchFn = app.locals.fetchFn || fetch;
+  try {
+    if (geminiKey) {
+      n.english_summary = await gemini.summarizeTranscriptWithGemini({
+        apiKey: geminiKey,
+        models: gemini.getGeminiModels(process.env),
+        note: n,
+        fetchFn,
+      });
+    } else {
+      const r = await fetchFn('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': anthropicKey, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({
+          model: anthropicModel,
+          max_tokens: 600,
+          system:
+            'You turn a patient symptom-intake transcript (regional Indian language) into a short English clinical note for a doctor. ' +
+            'Use only what the patient said. Never diagnose, never suggest medicines. ' +
+            'Format: Chief complaint; Duration; Associated symptoms; Pertinent negatives; Conditions/medicines (patient-reported); Allergies; Unclear items.',
+          messages: [{ role: 'user', content: JSON.stringify({ language: n.patient_language, transcript: n.transcript }) }],
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok) return res.status(502).json({ error: 'llm error', message: (j.error && j.error.message) || 'LLM request failed' });
+      n.english_summary = (j.content || []).map((c) => c.text || '').join('\n').trim();
+    }
     save();
     broadcast('update', n);
     res.json({ english_summary: n.english_summary });
