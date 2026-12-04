@@ -14,7 +14,7 @@ docker compose up --build
 
 Then open **http://localhost:3000** (patient kiosk) and **http://localhost:3000/doctor.html** (doctor dashboard).
 
-- **Live Gemini AI mode (recommended):** Copy `.env.example` to `.env` (or add `GEMINI_API_KEY` in Render Environment Variables) and set `GEMINI_API_KEY`. This enables live ChatGPT-style healthcare conversations, dynamic follow-up questions, off-topic/non-medical input rejection, direct Gemini audio voice clip understanding (`Record voice clip`), speech-to-text word correction, and automatic English clinical summaries.
+- **Live AI mode (recommended):** Set **`GROQ_API_KEY`** (recommended on Render in *any* region including Singapore/Frankfurt — free at `console.groq.com`, supports both live chat and Whisper voice clips) **or** **`GEMINI_API_KEY`** (works locally and on Render **US Oregon / US Ohio / US Virginia** regions; Google AI Studio restricts some non-US cloud server IPs). You can also set both so Gemini automatically fails over to Groq if a server IP is region-blocked.
 - **No-key / offline fallback mode:** Even without API keys, the deterministic intake engine, continuous Web Speech voice capture, off-topic word guard, red-flag alerts, and doctor dashboard still run.
 
 Without Docker: `npm install && npm start` (Node 18+), then open http://localhost:3000.
